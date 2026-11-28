@@ -1,0 +1,70 @@
+---
+# Ejecuta los cuadernos principales y las soluciones con nbclient.
+# Las celdas con error didáctico llevan raises-exception; se comprueba
+# que sí produzcan un error. Los enunciados de ejercicios/ solo se
+# validan en estructura y sintaxis (no se ejecutan). Un job aparte
+# recorre el historial con gitleaks.
+
+name: Notebooks Smoke Test
+
+"on":
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validar:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        # v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Configurar Python 3.12
+        # v7.1.0
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Instalar dependencias
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          python -m ipykernel install --user --name python3
+
+      - name: Comprobar el enlace del logo de portada
+        run: python .github/scripts/validar_pythonista.py
+
+      - name: Validar cuadernos, pies e introducciones
+        run: python .github/scripts/validar_cuadernos.py
+
+      - name: Compilar los módulos de src
+        run: |
+          if [ -d src ]; then
+            python -m compileall -q src
+          fi
+
+      - name: Ejecutar cuadernos y soluciones
+        run: python .github/scripts/ejecutar_cuadernos.py
+
+  gitleaks:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        # v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Detectar secretos en el historial
+        run: bash .github/scripts/ejecutar_gitleaks.sh
