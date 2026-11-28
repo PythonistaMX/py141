@@ -3,7 +3,14 @@
 # Las celdas con error didáctico llevan raises-exception; se comprueba
 # que sí produzcan un error. Los enunciados de ejercicios/ solo se
 # validan en estructura y sintaxis (no se ejecutan). Un job aparte
-# recorre el historial con gitleaks.
+# recorre el historial con gitleaks. Si no hay cuadernos de lección,
+# los scripts avisan y el job termina bien.
+#
+# Cuaderno de HTTP: las celdas que usan red externa llevan
+# skip-execution y requiere-red. validar_cuadernos.py comprueba que
+# ambas etiquetas vayan juntas y que toda celda omitida declare un
+# motivo requiere-*. Las celdas de un servidor local (localhost) sí
+# se ejecutan en la CI.
 
 name: Notebooks Smoke Test
 
@@ -40,6 +47,19 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
           python -m ipykernel install --user --name python3
+
+      # Cuando el curso ya tenga lecciones publicadas, descomenta el
+      # siguiente paso para exigir al menos un cuaderno [0-9][0-9]_*.ipynb
+      # en la raíz (si no hay ninguno, el job falla). Los scripts también
+      # aceptan EXIGIR_CUADERNOS_DE_LECCION = True.
+      # - name: Exigir al menos un cuaderno de lección
+      #   run: |
+      #     shopt -s nullglob
+      #     set -- [0-9][0-9]_*.ipynb
+      #     if [ "$#" -eq 0 ]; then
+      #       echo "::error::No hay cuadernos de lección en la raíz."
+      #       exit 1
+      #     fi
 
       - name: Comprobar el enlace del logo de portada
         run: python .github/scripts/validar_pythonista.py

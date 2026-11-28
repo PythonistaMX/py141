@@ -7,6 +7,12 @@ soluciones/, cada celda de código esté precedida por una celda Markdown
 que empieza con «La siguiente celda» o «Las siguientes celdas».
 Los enunciados de ejercicios/ solo se validan en estructura y sintaxis;
 se admite el marcador ... de las plantillas y no se ejecutan.
+
+También comprueba las etiquetas de omisión, al estilo de cd441: toda
+celda con una etiqueta requiere-* (por ejemplo, requiere-red) debe
+llevar también skip-execution, y toda celda omitida debe declarar un
+motivo requiere-*. Si no hay cuadernos de lección, el script avisa y
+termina bien, salvo que EXIGIR_CUADERNOS_DE_LECCION sea True.
 """
 
 from __future__ import annotations
@@ -25,6 +31,11 @@ INTRO = re.compile(
 PIE = "2017-2027"
 COMANDOS_INSTALACION = {"pip", "pip3", "conda"}
 
+# Poner a True cuando el curso ya tenga el temario publicado y se
+# deba fallar si no hay ningún cuaderno [0-9][0-9]_*.ipynb en la raíz.
+# Alternativa: descomentar el paso del workflow descrito en LEEME.md.
+EXIGIR_CUADERNOS_DE_LECCION = False
+
 
 def fuente(cell) -> str:
     src = cell.source
@@ -33,11 +44,19 @@ def fuente(cell) -> str:
     return src or ""
 
 
+def etiquetas(cell) -> list[str]:
+    return list((cell.metadata or {}).get("tags") or [])
+
+
 def listar(patrones: list[str]) -> list[str]:
     rutas: list[str] = []
     for patron in patrones:
         rutas += sorted(glob.glob(patron))
     return [p for p in rutas if "Copy" not in os.path.basename(p)]
+
+
+def lecciones_raiz() -> list[str]:
+    return listar(["[0-9][0-9]_*.ipynb"])
 
 
 def principales() -> list[str]:
@@ -55,6 +74,19 @@ def enunciados() -> list[str]:
 
 def todos() -> list[str]:
     return principales() + enunciados()
+
+
+def avisar_carpetas_opcionales() -> None:
+    if not os.path.isdir("soluciones"):
+        print("[VALIDACIÓN] La carpeta soluciones/ aún no existe; se omite.")
+    elif not listar(
+        [os.path.join("soluciones", "[0-9][0-9]_*_soluciones.ipynb")]
+    ):
+        print("[VALIDACIÓN] No hay cuadernos en soluciones/; se omite esa carpeta.")
+    if not os.path.isdir("ejercicios"):
+        print("[VALIDACIÓN] La carpeta ejercicios/ aún no existe; se omite.")
+    elif not enunciados():
+        print("[VALIDACIÓN] No hay cuadernos en ejercicios/; se omite esa carpeta.")
 
 
 def fuente_para_compilar(fuente_celda: str) -> str:
@@ -141,13 +173,47 @@ def comprobar_sintaxis(path: str, nb) -> list[str]:
     return fallas
 
 
+def comprobar_etiquetas_omision(path: str, nb) -> list[str]:
+    """Toda celda con requiere-* debe tener skip-execution, y toda
+    celda omitida debe declarar un motivo requiere-*."""
+    fallas: list[str] = []
+    for i, cell in enumerate(nb.cells):
+        if cell.cell_type != "code":
+            continue
+        tags = etiquetas(cell)
+        motivos = [t for t in tags if t.startswith("requiere-")]
+        omitida = "skip-execution" in tags
+        if motivos and not omitida:
+            fallas.append(
+                f"{path} celda {i}: tiene {', '.join(motivos)} "
+                "pero le falta skip-execution"
+            )
+        if omitida and not motivos:
+            fallas.append(
+                f"{path} celda {i}: tiene skip-execution pero le falta "
+                "una etiqueta requiere-* (por ejemplo, requiere-red)"
+            )
+    return fallas
+
+
 def main() -> int:
+    if not lecciones_raiz():
+        if EXIGIR_CUADERNOS_DE_LECCION:
+            print(
+                "[VALIDACIÓN] No hay cuadernos de lección en la raíz.",
+                file=sys.stderr,
+            )
+            return 1
+        print(
+            "::warning::No se encontraron cuadernos de lección "
+            "([0-9][0-9]_*.ipynb) en la raíz; se omite esa comprobación."
+        )
+
+    avisar_carpetas_opcionales()
+
     rutas = todos()
     if not rutas:
-        print(
-            "[VALIDACIÓN] Aviso: no hay cuadernos todavía; "
-            "la comprobación estática se omite."
-        )
+        print("[VALIDACIÓN] No hay cuadernos que validar.")
         return 0
 
     fallas: list[str] = []
@@ -159,6 +225,7 @@ def main() -> int:
         fallas.extend(comprobar_pie(path, nb))
         if path in lecciones:
             fallas.extend(comprobar_introduccion(path, nb))
+            fallas.extend(comprobar_etiquetas_omision(path, nb))
         else:
             fallas.extend(comprobar_sintaxis(path, nb))
         print(f"[OK] {path}")
