@@ -44,7 +44,7 @@ Este repositorio está configurado para **GitHub Codespaces** y para [contenedor
 2.  Ve a la pestaña **"Codespaces"**.
 3.  Haz clic en **"Create codespace on main"**.
 
-El entorno se iniciará automáticamente con *Python* 3.12 (según `.devcontainer/devcontainer.json`), las dependencias de `requirements.txt` y las extensiones de *Jupyter*. Abre los *notebooks* y ejecútalos en ese contenedor.
+El entorno se iniciará automáticamente con *Python* 3.15 (según `.devcontainer/devcontainer.json`), las dependencias de `requirements.txt` y las extensiones de *Jupyter*. Abre los *notebooks* y ejecútalos en ese contenedor.
 
 También puedes abrir el repositorio en *VS Code* y elegir **Reopen in Container**. *Jupyter* corre dentro del contenedor.
 
@@ -58,7 +58,7 @@ Si prefieres trabajar en tu máquina:
     cd py141
     ```
 
-2.  **Crear entorno virtual con *Python* 3.12 (Recomendado)**
+2.  **Crear entorno virtual con *Python* 3.15 (Recomendado)**
     ```bash
     python3 -m venv venv
     source venv/bin/activate  # En Windows: venv\Scripts\activate
