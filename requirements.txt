@@ -1,4 +1,4 @@
-# Entorno del curso py131 (Python 3.12)
+# Entorno del curso py141 (Python 3.12)
 jupyterlab==4.6.6
 ipykernel==7.4.0
 nbformat==5.11.1
